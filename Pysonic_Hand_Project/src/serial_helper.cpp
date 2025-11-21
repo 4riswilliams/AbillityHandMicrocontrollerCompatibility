@@ -1,5 +1,7 @@
 #include "serial_helper.h"
 #include "teensy_serial.h"
+#include <Arduino.h>    // for delayMicroseconds / delay
+
 
 uint16_t MAX_READ_SIZE = 128;
 
@@ -32,11 +34,27 @@ int read_until(uint8_t *stuffed_buffer, uint8_t *buffer,
 
     int result = read_serial(stuffed_buffer + bytes_read, MAX_READ_SIZE);
 
-    for (uint16_t i = bytes_read; i < result + bytes_read; ++i) {
+    if (result < 0) {
+      printf("read_serial error\n");
+      return -1;
+    }
+
+    if (result == 0) {
+      // Nothing available yet: wait a bit and try again
+      ++attempts;
+      delayMicroseconds(200);   // or delay(1); if you want ~20–150 ms window
+      continue;
+    }
+
+    printf("[READ_UNTIL] attempt %lu: got %d bytes, total=%d\n",
+           (unsigned long)attempts, result, bytes_read + result);
+
+    for (uint16_t i = bytes_read; i < bytes_read + result; ++i) {
       uint16_t size = unstuffer.unstuff_byte(stuffed_buffer[i]);
       if (size > 0) {
         bool checksum_passed = compute_checksum(buffer, size);
         if (checksum_passed) {
+          printf("[READ_UNTIL] complete packet size=%u\n", size);
           return size;
         } else {
           printf("Checksum failed\n");
@@ -51,3 +69,4 @@ int read_until(uint8_t *stuffed_buffer, uint8_t *buffer,
 
   return -1;
 }
+

@@ -83,3 +83,28 @@ int AHWrapper::read_write_once(const std::array<float, 6> &cmd_values,
 //   close_serial();
 //   return 0;
 // }
+void AHWrapper::get_fsr_forces(float* forces_out) const
+{
+  // hand.fsr is std::array<uint16_t, 30> (from hand.h)
+  for (int i = 0; i < 30; ++i) {
+    uint16_t D = hand.fsr[i];     // raw ADC 0–4095
+    forces_out[i] = adcToForce(D); // Newtons
+  }
+}
+
+float AHWrapper::get_fsr_force_for_site(int finger, int site) const
+{
+  if (finger < 0 || finger > 4 || site < 0 || site > 5) {
+    return 0.0f;
+  }
+
+  // 6 sensors per finger, layout per docs:
+  // 0..5   index
+  // 6..11  middle
+  // 12..17 ring
+  // 18..23 pinky
+  // 24..29 thumb
+  int idx = finger * 6 + site;
+  uint16_t D = hand.fsr[idx];
+  return adcToForce(D);
+}
